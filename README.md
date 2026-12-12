@@ -12,6 +12,17 @@ paseo plugin add git:evrenverse/paseo-quick-replies
 You need a Paseo daemon 0.17.4 or newer. The plugin runs on the daemon, and every app connected to that daemon shows
 the pills, your phone included.
 
+To stay on a release instead of `main`, add its tag, for example `--ref v0.1.0`. The
+[releases](https://github.com/evrenverse/paseo-quick-replies/releases) list every version.
+
+## Update and remove
+
+```sh
+paseo plugin update quick-replies                # review and apply an update
+paseo plugin update quick-replies --ref v0.1.0   # switch to a release
+paseo plugin remove quick-replies
+```
+
 ## How it works
 
 1. When an agent opens, the plugin appends one instruction to its system prompt: end each turn with a hidden line

@@ -19,7 +19,12 @@ A Paseo plugin: one-click replies above the composer. The plugin sits at the rep
 
 ## Checks
 
-`npm test` and `npm run typecheck`.
+`npm test` and `npm run typecheck`. CI (`.github/workflows/ci.yml`) runs both on every push and pull request.
+
+## Releases
+
+`npm version <patch|minor|major> --no-git-tag-version` sets the version in `package.json` and `package-lock.json`.
+When that commit reaches `main`, CI tags it `v<version>` and creates the GitHub release.
 
 ## Local notes
 
