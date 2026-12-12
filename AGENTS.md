@@ -1,0 +1,26 @@
+# quick-replies
+
+A Paseo plugin: one-click replies above the composer. The plugin sits at the repository root (`paseo-plugin.json`,
+`index.server.ts`, `index.client.tsx`, `server/`, `client/`, `shared/`). Users install it from Git; see `README.md`.
+
+## Hard rules
+
+1. **No npm publish.** `package.json` keeps `"private": true`. Only the owner pushes.
+2. **Build against the daemon that runs.** `@getpaseo/plugin` and `requirements.paseo` in `paseo-plugin.json` must
+   not ask for a newer Paseo than the running daemon (0.17.4 is the minimum). Paseo refuses such a plugin at install,
+   and the error names the daemon version. Check with `paseo plugin install <path>`.
+3. **Never restart the daemon from a script.** Load the plugin with
+   `paseo plugin install <absolute path of this repository>` and pick up changes with
+   `paseo plugin reload quick-replies`.
+4. **Don't rely on Paseo's MCP tools.** With `daemon.mcp.injectIntoAgents` off, tools a plugin registers in
+   `agent.open.before` never reach an agent. The plugin talks to agents through the appended system prompt.
+5. **English only**: code, UI texts, docs, commits.
+6. **No private data** in tracked files or commits: no local paths, account details or usage numbers.
+
+## Checks
+
+`npm test` and `npm run typecheck`.
+
+## Local notes
+
+`docs/superpowers/` (specs and plans) and `TODO.md` stay out of Git (`.gitignore`).

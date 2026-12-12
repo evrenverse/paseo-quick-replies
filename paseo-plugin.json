@@ -1,0 +1,9 @@
+{
+  "id": "quick-replies",
+  "name": "Quick replies",
+  "description": "One-click replies above the composer: after each turn the agent suggests the replies you are most likely to send next, and a tap sends one.",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.17.4"
+  }
+}
