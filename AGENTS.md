@@ -7,7 +7,7 @@ A Paseo plugin: one-click replies above the composer. The plugin sits at the rep
 
 1. **No npm publish.** `package.json` keeps `"private": true`. Only the owner pushes.
 2. **Build against the daemon that runs.** `@getpaseo/plugin` and `requirements.paseo` in `paseo-plugin.json` must
-   not ask for a newer Paseo than the running daemon (0.17.4 is the minimum). Paseo refuses such a plugin at install,
+   not ask for a newer Paseo than the running daemon (0.21.0 is the minimum). Paseo refuses such a plugin at install,
    and the error names the daemon version. Check with `paseo plugin install <path>`.
 3. **Never restart the daemon from a script.** Load the plugin with
    `paseo plugin install <absolute path of this repository>` and pick up changes with

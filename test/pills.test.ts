@@ -1,212 +1,156 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { PluginButtonBehavior, PluginComposerPillContribution, PluginText } from "@getpaseo/plugin/client";
 import { createPillBoard } from "../client/pills.ts";
 import type { Fit } from "../client/pills.ts";
 
 function setup(send: (agentId: string, text: string) => Promise<unknown> = async () => {}) {
-  const live: PluginComposerPillContribution<PluginText>[] = [];
   const sent: [string, string][] = [];
-  // The last pill's icon measures the row; the test plays the measurement.
-  const reports: ((fit: Fit) => void)[] = [];
-  const probed: string[] = [];
-  let added = 0;
-  const board = createPillBoard(
-    {
-      addComposerPill(pill) {
-        live.push(pill);
-        added += 1;
-        return {
-          remove() {
-            const index = live.indexOf(pill);
-            if (index !== -1) live.splice(index, 1);
-          },
-          update() {},
-        };
-      },
-    },
-    (agentId, text) => {
-      sent.push([agentId, text]);
-      return send(agentId, text);
-    },
-    (report, icon, label) => {
-      reports.push(report);
-      probed.push(label);
-      return `probe-${icon}`;
-    },
-  );
-  const labels = (agentId?: string) =>
-    live.filter((pill) => !agentId || pill.agentId === agentId).map((pill) => pill.button.label);
-  const find = (label: string) => {
-    const pill = live.find((candidate) => candidate.button.label === label);
-    assert.ok(pill, `no pill ${label}`);
-    return pill;
+  const board = createPillBoard((agentId, text) => {
+    sent.push([agentId, text]);
+    return send(agentId, text);
+  });
+  let changes = 0;
+  board.subscribe(() => (changes += 1));
+  const row = (agentId = "a1") => {
+    const pills = board.pills(agentId);
+    return pills && { shown: pills.shown, hidden: pills.hidden };
   };
-  const measure = (fit: Fit) => reports[reports.length - 1](fit);
-  const menuTitles = () => menu(find("More").button.behavior).map((item) => item.title);
-  return { board, live, sent, labels, find, reports, probed, measure, menuTitles, added: () => added };
+  // The rendered row plays the measurement.
+  const measure = (fit: Fit) => board.pills("a1")?.measure(fit);
+  const send1 = (text: string) => board.pills("a1")?.send(text);
+  return { board, sent, row, measure, send: send1, changes: () => changes };
 }
 
 const event = (replies: string[], agentId = "a1", gone = false) => ({ agentId, workspaceId: "w1", replies, gone });
 const OVERFLOW = { overflow: true, width: 500 };
 
-function press(behavior: PluginButtonBehavior<PluginText>): void {
-  assert.ok(behavior.kind === "action");
-  void behavior.onPress();
-}
-
-function menu(behavior: PluginButtonBehavior<PluginText>) {
-  assert.ok(behavior.kind === "menu");
-  return behavior.items.map((item) => {
-    assert.ok(item.kind === "item");
-    return item;
-  });
-}
-
-test("the row holds only the agent's replies, and the last one measures the row", () => {
-  const { board, live, labels, probed } = setup();
+test("the row holds the agent's replies, and listeners hear of it", () => {
+  const { board, row, changes } = setup();
   board.apply(event(["1a 2a", "as recommended"]));
-  assert.deepEqual(labels(), ["1a 2a", "as recommended"]);
-  for (const pill of live) {
-    assert.equal(pill.button.title, pill.button.label);
-    assert.equal(pill.workspaceId, "w1");
-    assert.equal(pill.agentId, "a1");
-  }
-  assert.deepEqual(live.map((pill) => pill.button.icon), ["Sparkles", "probe-Sparkles"]);
-  assert.deepEqual(probed, ["as recommended"]);
+  assert.deepEqual(row(), { shown: ["1a 2a", "as recommended"], hidden: [] });
+  assert.equal(changes(), 1);
 });
 
-test("without replies the row stays empty", () => {
-  const { board, live, reports } = setup();
+test("without replies the row is empty", () => {
+  const { board, row } = setup();
   board.apply(event([]));
-  assert.deepEqual(live, []);
-  assert.equal(reports.length, 0);
+  assert.deepEqual(row(), { shown: [], hidden: [] });
 });
 
-test("a new event replaces the agent's pills", () => {
-  const { board, labels } = setup();
+test("a new event replaces the agent's row", () => {
+  const { board, row } = setup();
   board.apply(event(["1a 2a", "as recommended"]));
   board.apply(event(["ok"]));
-  assert.deepEqual(labels(), ["ok"]);
+  assert.deepEqual(row(), { shown: ["ok"], hidden: [] });
 });
 
 test("pressing a reply sends it and empties the row at once", () => {
-  // Never settles, so the pills must not wait for the send.
-  const { board, sent, live, find } = setup(() => new Promise(() => {}));
+  // Never settles, so the row must not wait for the send.
+  const { board, sent, row, send } = setup(() => new Promise(() => {}));
   board.apply(event(["1a 2a", "as recommended"]));
-  press(find("1a 2a").button.behavior);
+  send("1a 2a");
   assert.deepEqual(sent, [["a1", "1a 2a"]]);
-  assert.deepEqual(live, []);
+  assert.deepEqual(row(), { shown: [], hidden: [] });
 });
 
-test("gone removes only that agent's pills", () => {
-  const { board, labels } = setup();
+test("gone removes only that agent's row", () => {
+  const { board, row } = setup();
   board.apply(event(["yes"]));
   board.apply(event(["no"], "a2"));
   board.apply(event([], "a1", true));
-  assert.deepEqual(labels("a1"), []);
-  assert.deepEqual(labels("a2"), ["no"]);
+  assert.equal(row("a1"), undefined);
+  assert.deepEqual(row("a2"), { shown: ["no"], hidden: [] });
 });
 
-test("replies that do not fit move into a More menu at the end, the last one first", () => {
-  const { board, live, labels, measure, menuTitles, probed } = setup();
+test("replies that do not fit move behind More, the last one first", () => {
+  const { board, row, measure } = setup();
   board.apply(event(["1a 2a", "as recommended", "fine"]));
   measure(OVERFLOW);
-  assert.deepEqual(labels(), ["1a 2a", "as recommended", "More"]);
-  assert.deepEqual(menuTitles(), ["fine"]);
-  assert.deepEqual(live.map((pill) => pill.button.icon), ["Sparkles", "Sparkles", "probe-MessageCircle"]);
-  assert.equal(probed.at(-1), "More");
+  assert.deepEqual(row(), { shown: ["1a 2a", "as recommended"], hidden: ["fine"] });
   measure(OVERFLOW);
-  assert.deepEqual(labels(), ["1a 2a", "More"]);
-  assert.deepEqual(menuTitles(), ["as recommended", "fine"]);
+  assert.deepEqual(row(), { shown: ["1a 2a"], hidden: ["as recommended", "fine"] });
   measure(OVERFLOW);
   measure(OVERFLOW);
-  assert.deepEqual(labels(), ["More"]);
-  assert.deepEqual(menuTitles(), ["1a 2a", "as recommended", "fine"]);
+  assert.deepEqual(row(), { shown: [], hidden: ["1a 2a", "as recommended", "fine"] });
 });
 
-test("a reply moved into the menu sends its text and empties the row", () => {
-  const { board, sent, live, measure, find } = setup();
+test("a reply behind More sends its text and empties the row", () => {
+  const { board, sent, row, measure, send } = setup();
   board.apply(event(["yes", "no"]));
   measure(OVERFLOW);
-  const [item] = menu(find("More").button.behavior);
-  assert.equal(item.title, "no");
-  press(item.behavior);
+  assert.deepEqual(row()?.hidden, ["no"]);
+  send("no");
   assert.deepEqual(sent, [["a1", "no"]]);
-  assert.deepEqual(live, []);
+  assert.deepEqual(row(), { shown: [], hidden: [] });
 });
 
-test("a menu left open sends nothing and brings no pill back after gone or dispose", () => {
-  const { board, sent, live, find, measure } = setup();
+test("a popover left open sends nothing and brings no row back after gone or dispose", () => {
+  const { board, sent } = setup();
   board.apply(event(["yes", "no"]));
-  measure(OVERFLOW);
-  const [item] = menu(find("More").button.behavior);
+  const open = board.pills("a1");
   board.apply(event([], "a1", true));
-  press(item.behavior);
-  assert.deepEqual(live, []);
+  open?.send("no");
   board.apply(event(["yes", "no"], "a2"));
-  measure(OVERFLOW);
-  const [other] = menu(find("More").button.behavior);
+  const other = board.pills("a2");
   board.dispose();
-  press(other.behavior);
+  other?.send("no");
   assert.equal(sent.length, 0, "a send would unarchive the agent");
-  assert.deepEqual(live, []);
-});
-
-test("ids are unique, name their agent and pass paseo's id rule", () => {
-  const { board, live, find, measure } = setup();
-  board.apply(event(["yes", "no", "fine"], "0b9c1f2e-1111-4222-8333-944445555666"));
-  measure(OVERFLOW);
-  board.apply(event(["yes"], "a2"));
-  const ids = live.map((pill) => pill.id);
-  assert.equal(new Set(ids).size, ids.length);
-  for (const pill of live) assert.ok(pill.id.includes(pill.agentId), pill.id);
-  const items = menu(find("More").button.behavior).map((item) => item.id);
-  assert.equal(new Set(items).size, items.length);
-  // The app refuses any other button or menu item id.
-  for (const id of [...ids, ...items]) assert.match(id, /^[a-z][a-z0-9-]*$/);
+  assert.equal(board.pills("a1"), undefined);
+  assert.equal(board.pills("a2"), undefined);
 });
 
 test("a failing send is logged, not thrown", async (t) => {
   const log = t.mock.method(console, "error", () => {});
   const failure = new Error("offline");
-  const { board, find } = setup(() => Promise.reject(failure));
+  const { board, send } = setup(() => Promise.reject(failure));
   board.apply(event(["yes"]));
-  press(find("yes").button.behavior);
+  send("yes");
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(log.mock.callCount(), 1);
   assert.equal(log.mock.calls[0].arguments.at(-1), failure);
 });
 
-test("a row that fits stays as it is; a wider row brings the replies back", () => {
-  const { board, labels, measure, added } = setup();
+test("a row that fits stays the same object; a wider row brings the replies back", () => {
+  const { board, row, measure, changes } = setup();
   board.apply(event(["yes", "no"]));
   measure(OVERFLOW);
-  const before = added();
+  const before = board.pills("a1");
+  const heard = changes();
   measure({ overflow: false, width: 500 });
-  assert.equal(added(), before, "no re-render while it fits");
-  assert.deepEqual(labels(), ["yes", "More"]);
+  // React re-renders forever on a new snapshot object for the same row.
+  assert.equal(board.pills("a1"), before);
+  assert.equal(changes(), heard);
   measure({ overflow: false, width: 800 });
-  assert.deepEqual(labels(), ["yes", "no"]);
+  assert.deepEqual(row(), { shown: ["yes", "no"], hidden: [] });
 });
 
-test("a measurement of a replaced row is ignored, and a new event starts with every reply", () => {
-  const { board, labels, reports } = setup();
+test("a measurement of an older row is ignored, and a new event starts with every reply", () => {
+  const { board, row } = setup();
   board.apply(event(["yes", "no"]));
-  const first = reports[reports.length - 1];
-  first(OVERFLOW);
-  first(OVERFLOW);
-  assert.deepEqual(labels(), ["yes", "More"]);
+  const first = board.pills("a1");
+  first?.measure(OVERFLOW);
+  first?.measure(OVERFLOW);
+  assert.deepEqual(row(), { shown: ["yes"], hidden: ["no"] });
   board.apply(event(["x"]));
-  assert.deepEqual(labels(), ["x"]);
+  assert.deepEqual(row(), { shown: ["x"], hidden: [] });
 });
 
-test("a measurement after gone brings no pill back", () => {
-  const { board, live, reports } = setup();
+test("a measurement after gone brings no row back", () => {
+  const { board } = setup();
   board.apply(event(["yes"]));
-  const probe = reports[reports.length - 1];
+  const old = board.pills("a1");
   board.apply(event([], "a1", true));
-  probe(OVERFLOW);
-  probe({ overflow: false, width: 900 });
-  assert.deepEqual(live, []);
+  old?.measure(OVERFLOW);
+  old?.measure({ overflow: false, width: 900 });
+  assert.equal(board.pills("a1"), undefined);
+});
+
+test("an unsubscribed listener hears nothing more", () => {
+  const { board } = setup();
+  let heard = 0;
+  const unsubscribe = board.subscribe(() => (heard += 1));
+  board.apply(event(["yes"]));
+  unsubscribe();
+  board.apply(event(["no"]));
+  assert.equal(heard, 1);
 });

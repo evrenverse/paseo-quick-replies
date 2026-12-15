@@ -9,7 +9,7 @@ suggests the two to four replies you are most likely to send next. You tap one a
 paseo plugin add git:evrenverse/paseo-quick-replies
 ```
 
-You need a Paseo daemon 0.17.4 or newer. The plugin runs on the daemon, and every app connected to that daemon shows
+You need a Paseo daemon 0.21.0 or newer. The plugin runs on the daemon, and every app connected to that daemon shows
 the pills, your phone included.
 
 To stay on a release instead of `main`, add its tag, for example `--ref v0.1.0`. The
@@ -29,7 +29,7 @@ paseo plugin remove quick-replies
    `<!-- replies: ["…", "…"] -->`. The app hides HTML comments, so you don't see the line in the chat; plain-text
    output such as `paseo logs` shows it.
 2. After a completed turn, the plugin reads that line and shows the replies as pills above the composer. Replies
-   that don't fit the row move into a **More** menu at its end. The plugin drops replies longer than 40 characters
+   that don't fit the row move behind a **More** pill at its end. The plugin drops replies longer than 40 characters
    or with a line break, so a pill hides at most a few words of what it sends.
 3. A tap sends the reply. If the agent has started a new turn meanwhile, the reply joins that turn instead of
    stopping it.
@@ -49,7 +49,7 @@ names, commit messages) stay untouched.
 
 Installing, removing or updating the plugin changes that paragraph. Paseo then reopens each idle session right
 before its next message, which restarts the provider session and misses the prompt cache once; a running turn is
-never interrupted. On Paseo 0.17.x every plugin reload does this, even when the paragraph stays the same.
+never interrupted.
 
 ## Known limits
 
@@ -58,8 +58,8 @@ never interrupted. On Paseo 0.17.x every plugin reload does this, even when the 
 - Pills appear with each agent's next completed turn: after the install, and again after a plugin or daemon
   restart.
 - Tested with Claude. Other providers are untested; one that cannot join a running turn stops it instead.
-- On phones the plugin estimates the row width from the window instead of measuring it, so a pill can end up past
-  the edge.
+- On phones the plugin measures the row against the window's width, not the row's visible part, so a pill can end
+  up past the edge.
 - A failed send removes the pills and logs an error. Type the reply yourself.
 
 ## Development

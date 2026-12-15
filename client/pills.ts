@@ -1,78 +1,65 @@
-import type {
-  PluginButtonBehavior,
-  PluginButtonIcon,
-  PluginButtonRegistration,
-  PluginClientContext,
-} from "@getpaseo/plugin/client";
 import type { BoardEvent } from "../shared/contracts.ts";
 
 export const MORE_TITLE = "More";
-const REPLY_ICON = "Sparkles";
-const MENU_ICON = "MessageCircle";
 
-/** What the last pill's icon measured: whether the pill row runs past its visible edge, and the row's width. */
+/** What the pill row measured: whether it runs past its visible edge, and the row's width. */
 export type Fit = { overflow: boolean; width: number };
-/** Makes the last pill's icon (`icon`, drawn beside `label`); it calls `report` whenever it has measured the row. */
-export type Probe = (report: (fit: Fit) => void, icon: string, label: string) => PluginButtonIcon;
+
+/** An agent's pill row as it shows now. */
+export type Pills = {
+  /** Replies shown as pills. */
+  shown: readonly string[];
+  /** Replies that do not fit; a More pill at the row's end, which exists only then, lists them. */
+  hidden: readonly string[];
+  /** Sends a reply and empties the row at once. */
+  send(text: string): void;
+  /** The rendered row reports here whether it fits. */
+  measure(fit: Fit): void;
+};
+
+export type PillBoard = {
+  apply(event: BoardEvent): void;
+  /** The agent's row; the same object until it changes. */
+  pills(agentId: string): Pills | undefined;
+  subscribe(listener: () => void): () => void;
+  dispose(): void;
+};
 
 type Row = {
   event: BoardEvent;
-  /** How many of the agent's replies show as pills; the rest sit in the menu. */
+  /** How many of the agent's replies show as pills; the rest sit behind More. */
   shown: number;
-  /** The row width at the last move into the menu; only a wider row brings replies back. */
+  /** The row width at the last move behind More; only a wider row brings replies back. */
   fitWidth?: number;
-  /** Counts renders, so a probe of a replaced row is ignored. */
-  render: number;
-  pills: PluginButtonRegistration[];
+  pills?: Pills;
 };
 
-type Pill = { title: string; icon: string; behavior: PluginButtonBehavior };
-
-export function createPillBoard(
-  client: Pick<PluginClientContext, "addComposerPill">,
-  send: (agentId: string, text: string) => Promise<unknown>,
-  probe: Probe = (_report, icon) => icon,
-): { apply(event: BoardEvent): void; dispose(): void } {
+export function createPillBoard(send: (agentId: string, text: string) => Promise<unknown>): PillBoard {
   const rows = new Map<string, Row>();
+  const listeners = new Set<() => void>();
+  const changed = () => listeners.forEach((listener) => listener());
 
-  function clear(row: Row): void {
-    for (const pill of row.pills) pill.remove();
-    row.pills = [];
-  }
-
-  // The app shows pills in registration order, in a horizontal scroll row without a scrollbar, and accepts only
-  // [a-z0-9-] in ids. Only the agent's replies show; those that do not fit, the last one first, move into a menu
-  // at the row's end, which exists only then.
+  // Replies that do not fit move behind More, the last one first.
   function render(row: Row): void {
-    clear(row);
-    const generation = ++row.render;
-    const { agentId, workspaceId, replies } = row.event;
-    const action = (text: string): PluginButtonBehavior => ({
-      kind: "action",
-      onPress() {
-        // An open menu can outlive its pill; a send to a gone agent would unarchive it.
+    const { agentId, replies } = row.event;
+    const pills: Pills = {
+      shown: replies.slice(0, row.shown),
+      hidden: replies.slice(row.shown),
+      send(text) {
+        // An open popover can outlive its row; a send to a gone agent would unarchive it.
         if (!rows.has(agentId)) return;
         void send(agentId, text).catch((error) => console.error("quick reply send failed", error));
         apply({ ...row.event, replies: [] });
       },
-    });
-
-    const pills: Pill[] = replies.slice(0, row.shown).map((text) => ({ title: text, icon: REPLY_ICON, behavior: action(text) }));
-    const hidden = replies.slice(row.shown);
-    if (hidden.length) {
-      const items = hidden.map((title, index) => ({ kind: "item" as const, id: `more-${index}`, title, behavior: action(title) }));
-      pills.push({ title: MORE_TITLE, icon: MENU_ICON, behavior: { kind: "menu", items } });
-    }
-    pills.forEach(({ title, icon, behavior }, index) => {
-      // The last pill's icon measures the row.
-      const shownIcon = index === pills.length - 1 ? probe((fit) => measured(row, generation, fit), icon, title) : icon;
-      const id = `quick-replies-${agentId}-${index}`;
-      row.pills.push(client.addComposerPill({ id, workspaceId, agentId, button: { title, label: title, icon: shownIcon, behavior } }));
-    });
+      measure: (fit) => measured(row, pills, fit),
+    };
+    row.pills = pills;
+    changed();
   }
 
-  function measured(row: Row, generation: number, { overflow, width }: Fit): void {
-    if (rows.get(row.event.agentId) !== row || row.render !== generation) return;
+  function measured(row: Row, pills: Pills, { overflow, width }: Fit): void {
+    // Only the row as it shows now counts; an older measurement would move one reply too many.
+    if (rows.get(row.event.agentId) !== row || row.pills !== pills) return;
     const total = row.event.replies.length;
     if (overflow && row.shown > 0) {
       row.shown -= 1;
@@ -86,20 +73,23 @@ export function createPillBoard(
   }
 
   function apply(event: BoardEvent): void {
-    const old = rows.get(event.agentId);
-    if (old) clear(old);
     rows.delete(event.agentId);
-    if (event.gone) return;
-    const row: Row = { event, shown: event.replies.length, render: 0, pills: [] };
+    if (event.gone) return changed();
+    const row: Row = { event, shown: event.replies.length };
     rows.set(event.agentId, row);
     render(row);
   }
 
   return {
     apply,
+    pills: (agentId) => rows.get(agentId)?.pills,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     dispose() {
-      for (const row of rows.values()) clear(row);
       rows.clear();
+      changed();
     },
   };
 }
