@@ -1,7 +1,7 @@
 {
   "name": "quick-replies",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One-click replies above the Paseo composer.",
   "license": "MIT",
   "repository": {
