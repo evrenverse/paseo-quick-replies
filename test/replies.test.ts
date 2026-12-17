@@ -40,6 +40,7 @@ test("the instruction gives the user's usual messages as intents, never as wordi
   for (const intent of INTENTS) assert.ok(INSTRUCTION.includes(intent), intent);
   assert.ok(INSTRUCTION.includes("only where it fits"), "offered only when it makes sense");
   assert.ok(INSTRUCTION.includes("in your own words"), "worded by the agent");
+  assert.ok(INSTRUCTION.includes("only thanks, praises or signs off"), "no reply that gives the agent nothing to do");
   assert.ok(INSTRUCTION.includes("a word or two of context"), "context may be added");
   assert.ok(INSTRUCTION.includes("at most about 25 characters"), "the app cuts longer pill labels");
   assert.ok(!INSTRUCTION.includes("does not wait"), "a line ends every turn for the user");

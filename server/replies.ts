@@ -21,7 +21,9 @@ export const INSTRUCTION =
   "End every message that ends your turn with exactly one last line in this form: " +
   '<!-- replies: ["...", "..."] --> holding a JSON array of 2 to 4 replies the user is most likely to send next, ' +
   "the most likely first, in the user's language and voice: short and informal, at most about 25 characters each, " +
-  "as the user would type them. Derive them from your message and the conversation. At the end of a turn the user " +
+  "as the user would type them. Derive them from your message and the conversation. Each reply must give you " +
+  "something to do or to answer; never offer one that only thanks, praises or signs off (such as \"thanks\" or " +
+  '"looks good, thanks"): sending it starts a turn that changes nothing. At the end of a turn the user ' +
   `often wants to ${INTENTS.join("; ")}. Offer such a reply only where it fits right now, and write it in your own ` +
   "words for this moment, adding a word or two of context where that helps (for example what to merge or which " +
   'point to explain). If your message gave a recommendation, the first reply accepts it (for example "as ' +
