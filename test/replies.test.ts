@@ -36,18 +36,20 @@ test("a block split across entries still parses", () =>
     { turnId: "t", item: { type: "assistant_message", text: 'es"] -->' } },
   ], "t")), ["yes"]));
 
-test("the instruction gives the user's usual messages as intents, never as wording to copy", () => {
+test("the instruction gives the user's usual messages as intents, worded the way the user words them", () => {
   for (const intent of INTENTS) assert.ok(INSTRUCTION.includes(intent), intent);
   assert.ok(INSTRUCTION.includes("only where it fits"), "offered only when it makes sense");
-  assert.ok(INSTRUCTION.includes("in your own words"), "worded by the agent");
+  assert.ok(INSTRUCTION.includes("in the exact words the user has used"), "the user's wording first");
   assert.ok(INSTRUCTION.includes("acknowledges, thanks, praises, signs off or declares the work done"), "no reply that gives the agent nothing to do");
   assert.ok(INSTRUCTION.includes("agreement only when your message proposes something"), "no bare ok after a status update");
-  assert.ok(INSTRUCTION.includes("a word or two of context"), "context may be added");
+  assert.ok(INSTRUCTION.includes("with no details added unless"), "a bare phrase stays bare");
+  assert.ok(INSTRUCTION.includes("1 to 3 replies"), "one fitting reply is enough");
   assert.ok(INSTRUCTION.includes("at most about 25 characters"), "the app cuts longer pill labels");
   assert.ok(!INSTRUCTION.includes("does not wait"), "a line ends every turn for the user");
   // Paseo 0.18.2 and later mark agent messages with a trailing <paseo-message kind="agent-message" .../>.
   assert.ok(INSTRUCTION.includes('kind="agent-message"'), "names the mark every Paseo version uses");
   assert.ok(!INSTRUCTION.includes("<paseo-system"), "no wrapper only old Paseo versions use");
+  assert.ok(INSTRUCTION.includes("while no person has written to you"), "no line where only agents read");
 });
 
 test("a reply with a comma parses unchanged", () =>

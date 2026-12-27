@@ -1,7 +1,7 @@
 # Quick replies for Paseo
 
 One-click replies above the composer of every [Paseo](https://paseo.sh) agent. When an agent finishes its turn, it
-suggests the two to four replies you are most likely to send next. You tap one and Paseo sends it as your message.
+suggests the one to three replies you are most likely to send next. You tap one and Paseo sends it as your message.
 
 ## Install
 
@@ -34,10 +34,11 @@ paseo plugin remove quick-replies
 3. A tap sends the reply. If the agent has started a new turn meanwhile, the reply joins that turn instead of
    stopping it.
 
-The agent writes the replies in your language, from its last message and the conversation. The instruction lists
-common requests (go ahead, continue, what is left, commit and push, merge and clean up, explain it simpler) that
-the agent offers where they fit. If the agent recommended something, the first reply accepts it; if it asked
-numbered questions, one reply answers all of them, like `1a 2a`. Messages from other agents get no replies.
+The agent writes the replies in your language, in the words you used for the same thing before. The instruction
+lists common requests (go ahead, continue, how it is going, whether all is done, commit and push, merge and clean
+up) that the agent offers where they fit. If the agent recommended something, the first reply accepts it; if it asked
+numbered questions, one reply answers all of them, like `1a 2a`. An agent that only other agents have written to
+suggests none.
 
 The plugin makes no network requests of its own. It keeps the latest replies per agent in memory on the daemon.
 
